@@ -1,0 +1,17 @@
+.env
+enviroment/
+*.env
+.venv/
+.venv-verify/
+.agents/
+.impeccable/
+__pycache__/
+*.py[cod]
+data/topics/
+data/images/embeddings.npy
+
+.codex/
+ASSIGNMENT.pdf
+
+.claude/
+skills-lock.json

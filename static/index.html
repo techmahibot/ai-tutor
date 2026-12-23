@@ -1,0 +1,53 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>AI Tutor</title>
+  <link rel="stylesheet" href="/static/style.css" />
+</head>
+<body>
+  <div class="app">
+    <header class="header">
+      <div>
+        <h1>AI Tutor</h1>
+        <p class="subtitle">Upload a chapter PDF and ask questions with inline diagrams.</p>
+      </div>
+      <span id="topic-badge" class="badge hidden" aria-live="polite"></span>
+    </header>
+
+    <section class="upload-bar" aria-label="Chapter PDF upload">
+      <form id="upload-form" class="upload-form">
+        <label class="file-label" for="pdf-input">
+          <input id="pdf-input" class="sr-only" type="file" accept=".pdf,application/pdf" required />
+          <span id="file-name">Choose a chapter PDF...</span>
+        </label>
+        <button id="upload-btn" type="submit">Upload &amp; Index</button>
+      </form>
+      <p id="upload-status" class="status" role="status" aria-live="polite"></p>
+    </section>
+
+    <main id="chat-log" class="chat-log" aria-label="Tutor conversation" aria-live="polite">
+      <div class="empty-state" id="empty-state">
+        <p id="empty-title"><strong>Start by uploading a PDF chapter above.</strong></p>
+        <p id="empty-hint" class="muted">Once indexed, try asking about how sound is produced, human vocal cords, a vibrating bell, or reflection of sound.</p>
+      </div>
+    </main>
+
+    <form id="chat-form" class="chat-form">
+      <input
+        id="question-input"
+        type="text"
+        aria-label="Ask a question about the uploaded chapter"
+        placeholder="Upload a PDF above to start chatting..."
+        autocomplete="off"
+        disabled
+        required
+      />
+      <button id="send-btn" type="submit" disabled>Send</button>
+    </form>
+  </div>
+
+  <script src="/static/app.js"></script>
+</body>
+</html>

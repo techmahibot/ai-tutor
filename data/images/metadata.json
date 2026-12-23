@@ -1,0 +1,44 @@
+[
+  {
+    "id": "img_001",
+    "filename": "SchoolBellVibration.png",
+    "title": "School Bell Vibration",
+    "keywords": ["bell", "school bell", "vibration", "hammer", "striking", "sound waves", "metal bell", "oscillation"],
+    "description": "Diagram of a school bell struck by a hammer, showing vibrations in the bell and concentric sound waves spreading outward through the air."
+  },
+  {
+    "id": "img_002",
+    "filename": "CompressionAndRefraction.png",
+    "title": "Compression and Rarefaction",
+    "keywords": ["compression", "rarefaction", "tuning fork", "longitudinal wave", "wave propagation", "air pressure", "high pressure", "low pressure", "medium", "propagation"],
+    "description": "Vibrating tuning fork producing sound waves with alternating regions of compression (C) and rarefaction (R) moving along the direction of wave propagation."
+  },
+  {
+    "id": "img_003",
+    "filename": "MusicalInstrumentsVibrationChart.png",
+    "title": "Musical Instruments Vibration Chart",
+    "keywords": ["musical instruments", "sitar", "flute", "drum", "vibrating strings", "vibrating air", "air column", "vibrating membrane", "tabla", "ektara", "guitar"],
+    "description": "Chart comparing how three musical instruments produce sound: a sitar by vibrating strings, a flute by vibrating air column, and a drum by a vibrating membrane."
+  },
+  {
+    "id": "img_004",
+    "filename": "ReflectionOfSound.png",
+    "title": "Reflection of Sound",
+    "keywords": ["reflection", "echo", "angle of incidence", "angle of reflection", "cardboard tube", "stopwatch", "clock", "hard plywood", "soft wood", "laws of reflection", "bouncing sound"],
+    "description": "Experiment demonstrating the reflection of sound using two cardboard tubes angled toward a hard plywood surface, a ticking stopwatch, a soft wood barrier, and a listener showing angles of incidence (i) and reflection (r)."
+  },
+  {
+    "id": "img_005",
+    "filename": "VibrationOfRubberBand.png",
+    "title": "Vibration of a Stretched Rubber Band",
+    "keywords": ["rubber band", "stretched", "plucking", "to and fro", "back and forth", "motion", "vibration produces sound", "string"],
+    "description": "Diagram of a stretched rubber band plucked by a hand showing back-and-forth vibrating motion to demonstrate that vibration produces sound."
+  },
+  {
+    "id": "img_006",
+    "filename": "VocalCordsDiagram.png",
+    "title": "Human Vocal Cords",
+    "keywords": ["vocal cords", "larynx", "voice box", "human voice", "speech", "lungs", "air from lungs", "vibrating air", "humans", "throat", "sound produced by humans"],
+    "description": "Diagram of human vocal cords showing air pushed upward from the lungs making the vocal cords vibrate and producing vibrating air for voice and speech."
+  }
+]
