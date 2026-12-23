@@ -82,7 +82,7 @@ def _generate_with_local(prompt: str) -> str:
             "LOCAL_BASE_URL and LOCAL_MODEL must be set in enviroment/.env when LLM_PROVIDER=local."
         )
 
-    client = OpenAI(base_url=base_url, api_key="local", timeout=180)
+    client = OpenAI(base_url=base_url, api_key="local", timeout=None, max_retries=0)
     response = client.chat.completions.create(
         model=model,
         messages=[
@@ -90,7 +90,6 @@ def _generate_with_local(prompt: str) -> str:
             {"role": "user", "content": prompt},
         ],
         temperature=0.2,
-        max_tokens=800,
         reasoning_effort="none",
     )
     return (response.choices[0].message.content or "").strip()

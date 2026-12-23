@@ -138,11 +138,28 @@ def main():
         assert page.locator("#send-btn").is_disabled(), "Send must be disabled while answering"
         page.wait_for_timeout(1200)
         loading_after = page.locator(".turn-loading").text_content()
+        orb = page.locator(".turn-loading canvas")
+        assert orb.count() == 1 and orb.is_visible(), "Expected Thinking Orb canvas in loading state"
+        orb_box = orb.bounding_box()
+        txt_box = page.locator(".turn-loading span").bounding_box()
+        assert 60 <= orb_box["width"] <= 68 and 60 <= orb_box["height"] <= 68, f"Expected ~64px orb, got {orb_box}"
+        assert orb_box["x"] + orb_box["width"] <= txt_box["x"] + 2, f"Orb should sit left of text: orb={orb_box}, text={txt_box}"
+        orb_mid_y = orb_box["y"] + orb_box["height"] / 2
+        txt_mid_y = txt_box["y"] + txt_box["height"] / 2
+        assert abs(orb_mid_y - txt_mid_y) <= 4, f"Orb not vertically centred with text: orb_mid={orb_mid_y}, txt_mid={txt_mid_y}"
         page.screenshot(path=str(OUT_DIR / "06_loading_state.png"), full_page=True)
-        log(f"Step 6a OK: Immediate loading state '{loading_text}' -> '{loading_after}', Send disabled.")
+        # Toggle dark theme while loading to verify orb tracks data-theme live
+        page.click("#theme-toggle")
+        page.wait_for_timeout(200)
+        assert page.evaluate("() => document.documentElement.dataset.theme") == "dark"
+        page.screenshot(path=str(OUT_DIR / "06b_loading_dark.png"), full_page=True)
+        page.click("#theme-toggle")
+        page.wait_for_timeout(150)
+        log(f"Step 6a OK: Loading state '{loading_text}' -> '{loading_after}', 64px orb centred left of text in both themes, Send disabled.")
 
         page.wait_for_function("() => !document.getElementById('send-btn').disabled", timeout=220000)
         page.wait_for_timeout(350)
+        assert page.locator(".turn-loading").count() == 0, "Loading state must be removed after answer"
         q1_time = time.time() - t0
         body_text = page.locator("#qa-stream").text_content() or ""
         assert "score:" not in body_text.lower(), "Similarity scores must be hidden!"
@@ -186,6 +203,7 @@ def main():
         page.wait_for_timeout(250)
         last_turn = page.locator(".turn").last
         assert last_turn.locator(".refusal-note").count() == 1, "Expected calm refusal note"
+        assert last_turn.locator(".turn-loading").count() == 0, "Loading state must be removed after refusal"
         assert last_turn.locator(".figure-frame").count() == 0, "Off-topic refusal must not show diagram"
         page.evaluate("() => window.scrollTo(0, 0)")
         page.wait_for_timeout(150)
@@ -215,6 +233,7 @@ def main():
         page.fill("#question-input", "Retry test question?")
         page.click("#send-btn")
         page.wait_for_selector(".error-state")
+        assert page.locator(".turn-loading").count() == 0, "Loading state must be removed after error"
         page.evaluate("() => window.scrollTo(0, 0)")
         page.wait_for_timeout(150)
         page.screenshot(path=str(OUT_DIR / "11_error_retry.png"), full_page=True)

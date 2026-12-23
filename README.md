@@ -13,6 +13,7 @@ A small, readable AI Tutor chatbot built for `ASSIGNMENT.pdf`. Upload a chapter 
 - **Frontend:** Plain HTML, CSS, and JavaScript served by FastAPI — quiet "Sound Lab" theme with light/dark mode (follows system setting by default), single typeface (`Hanken Grotesk`), pinned local assets in `static/vendor/`:
   - `lucide.min.js` (`lucide@0.469.0`)
   - `medium-zoom.min.js` (`medium-zoom@1.1.0`)
+  - `thinking-orb.js` (Thinking Orbs `0.3.1`, MIT License, © 2026 [Jakub Antalik](https://github.com/Jakubantalik/thinking-orbs))
   - `hanken-grotesk-latin.woff2` / `hanken-grotesk-latin-ext.woff2` (variable font)
 
 ## Project Layout

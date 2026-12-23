@@ -573,16 +573,25 @@ input {
 .turn-loading {
   display: inline-flex;
   align-items: center;
-  gap: 8px;
+  flex-wrap: wrap;
+  gap: 12px;
   color: var(--text-muted);
   font-size: 0.94rem;
   font-variant-numeric: tabular-nums;
 }
 
-.turn-loading svg {
-  width: 16px;
-  height: 16px;
-  color: var(--accent);
+.turn-loading canvas {
+  flex-shrink: 0;
+  display: block;
+}
+
+.btn-stop {
+  margin-left: 4px;
+}
+
+.btn-stop svg {
+  width: 13px;
+  height: 13px;
 }
 
 .turn-answer {

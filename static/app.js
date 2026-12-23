@@ -41,9 +41,20 @@ const systemDark = window.matchMedia("(prefers-color-scheme: dark)");
 
 let currentTopicId = null;
 let currentFilename = "";
+let activeProvider = null;
 let isIndexing = false;
 let isAnswering = false;
 let zoomInstance = null;
+
+async function fetchActiveProvider() {
+  try {
+    const res = await fetch("/health");
+    if (!res.ok) return null;
+    const data = await res.json();
+    activeProvider = typeof data.provider === "string" ? data.provider.toLowerCase() : null;
+  } catch (_) {}
+  return activeProvider;
+}
 
 /* ---------------- Theme ---------------- */
 
@@ -648,16 +659,31 @@ async function submitQuestion(rawQuestion, existingTurn = null) {
   const body = document.createElement("div");
   body.className = "turn-body";
 
+  let userStopped = false;
+  let timedOut = false;
+
   const loading = document.createElement("div");
   loading.className = "turn-loading";
   loading.setAttribute("aria-busy", "true");
-  const loadIcon = document.createElement("i");
-  loadIcon.setAttribute("data-lucide", "audio-waveform");
-  loadIcon.setAttribute("aria-hidden", "true");
-  loading.appendChild(loadIcon);
+  if (typeof window.createThinkingOrb === "function") {
+    const orb = window.createThinkingOrb();
+    orb.setAttribute("aria-hidden", "true");
+    loading.appendChild(orb);
+  }
   const loadText = document.createElement("span");
   loadText.textContent = "Reading the chapter… 0s";
   loading.appendChild(loadText);
+
+  const stopBtn = document.createElement("button");
+  stopBtn.type = "button";
+  stopBtn.className = "btn btn-ghost btn-stop";
+  const stopIcon = document.createElement("i");
+  stopIcon.setAttribute("data-lucide", "square");
+  stopIcon.setAttribute("aria-hidden", "true");
+  stopBtn.appendChild(stopIcon);
+  stopBtn.appendChild(document.createTextNode("Stop"));
+  loading.appendChild(stopBtn);
+
   body.appendChild(loading);
 
   turn.appendChild(body);
@@ -674,7 +700,41 @@ async function submitQuestion(rawQuestion, existingTurn = null) {
   }, 1000);
 
   const controller = new AbortController();
-  const timeoutId = window.setTimeout(() => controller.abort(), CHAT_TIMEOUT_MS);
+  stopBtn.addEventListener("click", () => {
+    userStopped = true;
+    stopBtn.disabled = true;
+    controller.abort();
+  });
+
+  if (activeProvider === null) {
+    await fetchActiveProvider();
+  }
+  if (userStopped) {
+    body.textContent = "";
+    const errBox = document.createElement("div");
+    errBox.className = "error-state";
+    errBox.setAttribute("role", "alert");
+    const msg = document.createElement("p");
+    msg.textContent = "Stopped waiting for the answer.";
+    errBox.appendChild(msg);
+    const retryBtn = document.createElement("button");
+    retryBtn.type = "button";
+    retryBtn.className = "btn btn-ghost";
+    retryBtn.textContent = "Retry";
+    retryBtn.addEventListener("click", () => submitQuestion(question, turn));
+    errBox.appendChild(retryBtn);
+    body.appendChild(errBox);
+    window.clearInterval(timerId);
+    setComposerBusy(false);
+    return;
+  }
+  const timeoutId =
+    activeProvider === "local"
+      ? null
+      : window.setTimeout(() => {
+          timedOut = true;
+          controller.abort();
+        }, CHAT_TIMEOUT_MS);
 
   try {
     const res = await fetch("/chat", {
@@ -727,7 +787,9 @@ async function submitQuestion(rawQuestion, existingTurn = null) {
     errBox.setAttribute("role", "alert");
 
     const msg = document.createElement("p");
-    if (err.name === "AbortError") {
+    if (userStopped) {
+      msg.textContent = "Stopped waiting for the answer.";
+    } else if (timedOut || err.name === "AbortError") {
       msg.textContent = "This request timed out while waiting for the model. Retry the question or switch to a faster provider.";
     } else {
       msg.textContent = err.message || "Network error while asking your question. Check the server and retry.";
@@ -749,7 +811,7 @@ async function submitQuestion(rawQuestion, existingTurn = null) {
     renderIcons();
   } finally {
     window.clearInterval(timerId);
-    window.clearTimeout(timeoutId);
+    if (timeoutId !== null) window.clearTimeout(timeoutId);
     setComposerBusy(false);
     if (window.matchMedia("(pointer: fine)").matches) {
       questionInput.focus();
@@ -767,3 +829,4 @@ chatForm.addEventListener("submit", (event) => {
 setTheme(getTheme(), false);
 renderIcons();
 startWaveform();
+fetchActiveProvider();
