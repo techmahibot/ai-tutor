@@ -248,7 +248,7 @@ input {
   flex-direction: column;
   align-items: center;
   text-align: center;
-  animation: enter-fade 240ms var(--ease-out) both;
+  animation: enter-rise 220ms var(--ease-out) both;
 }
 
 .hero-wave-wrap {
@@ -296,7 +296,6 @@ input {
 .dropzone.is-dragover {
   background: var(--accent-soft);
   border-color: var(--accent);
-  transform: scale(1.005);
 }
 
 .dropzone.is-busy {
@@ -418,7 +417,6 @@ input {
   display: flex;
   flex-direction: column;
   gap: 24px;
-  animation: enter-rise 220ms var(--ease-out) both;
 }
 
 /* Collapsed Chapter Bar */
@@ -511,14 +509,14 @@ input {
   justify-content: space-between;
   gap: 10px;
   cursor: pointer;
-  animation: enter-rise 220ms var(--ease-out) both;
+  animation: enter-rise 200ms var(--ease-out) both;
   transition: border-color 160ms ease, background-color 160ms ease, transform 140ms var(--ease-out);
 }
 
 .example-btn:nth-child(1) { animation-delay: 0ms; }
-.example-btn:nth-child(2) { animation-delay: 40ms; }
-.example-btn:nth-child(3) { animation-delay: 75ms; }
-.example-btn:nth-child(4) { animation-delay: 110ms; }
+.example-btn:nth-child(2) { animation-delay: 30ms; }
+.example-btn:nth-child(3) { animation-delay: 55ms; }
+.example-btn:nth-child(4) { animation-delay: 75ms; }
 
 .example-btn svg {
   flex-shrink: 0;
@@ -540,7 +538,7 @@ input {
 }
 
 .example-btn:active:not(:disabled) {
-  transform: scale(0.985);
+  transform: scale(0.98);
 }
 
 /* Readable Editorial Q&A Stream (no heavy bubbles) */
@@ -781,7 +779,16 @@ input {
   color: var(--text-muted);
   font-size: 0.88rem;
   line-height: 1.55;
-  animation: enter-fade 180ms var(--ease-out) both;
+  opacity: 1;
+  transform: translateY(0);
+  transition: opacity 180ms var(--ease-out), transform 180ms var(--ease-out);
+}
+
+@starting-style {
+  .source-excerpt:not(.hidden) {
+    opacity: 0;
+    transform: translateY(4px);
+  }
 }
 
 .source-excerpt p {
@@ -967,19 +974,29 @@ input {
 /* Respect reduced motion: gentle opacity only, no transform motion */
 @media (prefers-reduced-motion: reduce) {
   .upload-stage,
-  .study-stage,
   .example-btn,
   .turn,
-  .figure-frame,
-  .source-excerpt {
+  .figure-frame {
     animation: enter-fade 160ms ease both;
+    animation-delay: 0ms !important;
   }
 
-  .dropzone.is-dragover,
+  .source-excerpt {
+    transform: none;
+    transition: opacity 150ms ease;
+  }
+
   .btn:active:not(:disabled),
   .btn-send:active:not(:disabled),
   .icon-btn:active,
-  .page-chip:active {
+  .page-chip:active,
+  .example-btn:active:not(:disabled),
+  .example-btn:hover:not(:disabled) svg {
     transform: none;
+  }
+
+  .medium-zoom-overlay,
+  .medium-zoom-image {
+    transition: opacity 150ms ease !important;
   }
 }

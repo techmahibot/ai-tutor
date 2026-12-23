@@ -68,6 +68,7 @@ function setTheme(theme, persist = false) {
   if (persist) {
     try { localStorage.setItem("ai-tutor-theme", theme); } catch (_) {}
   }
+  refreshWaveTheme();
   drawWaveStatic();
 }
 
@@ -108,40 +109,56 @@ function attachZoom(img) {
 let wavePhase = 0;
 let waveEnergy = 0; // 0 = calm idle, 1 = active indexing/answering
 let waveRaf = null;
+let lastFrameTs = 0;
+let waveStrokeColor = "#0F625B";
+const canvasSizes = new WeakMap();
+const IDLE_FRAME_INTERVAL_MS = 50; // ~20fps when calm idle to keep CPU near zero
 
-function getWaveStroke() {
-  return getComputedStyle(document.documentElement).getPropertyValue("--accent").trim() || "#0F625B";
+function refreshWaveTheme() {
+  waveStrokeColor =
+    getComputedStyle(document.documentElement).getPropertyValue("--accent").trim() || "#0F625B";
 }
 
-function drawWaveform(canvas, energy, phase, isHero) {
-  if (!canvas) return;
+function measureCanvas(canvas) {
+  if (!canvas) return null;
   const rect = canvas.getBoundingClientRect();
-  if (rect.width === 0 || rect.height === 0) return;
-
+  if (rect.width === 0 || rect.height === 0) return null;
   const dpr = Math.min(window.devicePixelRatio || 1, 2);
-  const targetW = Math.round(rect.width * dpr);
-  const targetH = Math.round(rect.height * dpr);
+  const w = rect.width;
+  const h = rect.height;
+  const targetW = Math.round(w * dpr);
+  const targetH = Math.round(h * dpr);
   if (canvas.width !== targetW || canvas.height !== targetH) {
     canvas.width = targetW;
     canvas.height = targetH;
   }
+  const size = { w, h, dpr };
+  canvasSizes.set(canvas, size);
+  return size;
+}
 
+function drawWaveform(canvas, energy, phase, isHero) {
+  if (!canvas) return;
+  const size = canvasSizes.get(canvas) || measureCanvas(canvas);
+  if (!size) return;
+
+  const { w, h, dpr } = size;
   const ctx = canvas.getContext("2d");
   ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
-  ctx.clearRect(0, 0, rect.width, rect.height);
+  ctx.clearRect(0, 0, w, h);
 
-  const midY = rect.height / 2;
-  const baseAmp = isHero ? rect.height * (0.14 + 0.24 * energy) : rect.height * (0.12 + 0.28 * energy);
+  const midY = h / 2;
+  const baseAmp = isHero ? h * (0.14 + 0.24 * energy) : h * (0.12 + 0.28 * energy);
   const freq = isHero ? 0.014 : 0.022;
-  const accent = getWaveStroke();
+  const step = w > 500 ? 3 : 2;
 
   // Secondary quiet harmonic line
   ctx.beginPath();
-  ctx.strokeStyle = accent;
+  ctx.strokeStyle = waveStrokeColor;
   ctx.globalAlpha = isHero ? 0.22 + 0.16 * energy : 0.2 + 0.18 * energy;
   ctx.lineWidth = isHero ? 1.25 : 1;
-  for (let x = 0; x <= rect.width; x += 2) {
-    const norm = x / rect.width;
+  for (let x = 0; x <= w; x += step) {
+    const norm = x / w;
     const envelope = Math.sin(norm * Math.PI);
     const y =
       midY +
@@ -154,11 +171,11 @@ function drawWaveform(canvas, energy, phase, isHero) {
 
   // Primary clean sine trace
   ctx.beginPath();
-  ctx.strokeStyle = accent;
+  ctx.strokeStyle = waveStrokeColor;
   ctx.globalAlpha = isHero ? 0.72 + 0.25 * energy : 0.58 + 0.34 * energy;
   ctx.lineWidth = isHero ? 1.75 : 1.35;
-  for (let x = 0; x <= rect.width; x += 2) {
-    const norm = x / rect.width;
+  for (let x = 0; x <= w; x += step) {
+    const norm = x / w;
     const envelope = Math.sin(norm * Math.PI);
     const y =
       midY +
@@ -175,16 +192,41 @@ function drawWaveStatic() {
   const active = isIndexing || isAnswering ? 0.7 : 0;
   const stage = shell.dataset.stage;
   if (stage === "upload") {
+    measureCanvas(heroCanvas);
     drawWaveform(heroCanvas, active, 0.8, true);
   } else {
+    measureCanvas(headerCanvas);
     drawWaveform(headerCanvas, active, 0.8, false);
   }
 }
 
-function tickWave() {
-  const target = isIndexing || isAnswering ? 1 : 0;
-  waveEnergy += (target - waveEnergy) * 0.08;
-  wavePhase += 0.02 + waveEnergy * 0.065;
+function stopWaveform() {
+  if (waveRaf) {
+    cancelAnimationFrame(waveRaf);
+    waveRaf = null;
+  }
+}
+
+function tickWave(ts) {
+  if (document.hidden || reducedMotion.matches) {
+    waveRaf = null;
+    return;
+  }
+
+  const isBusy = isIndexing || isAnswering;
+  const isSettledIdle = !isBusy && waveEnergy < 0.005;
+  if (isSettledIdle && ts - lastFrameTs < IDLE_FRAME_INTERVAL_MS) {
+    waveRaf = requestAnimationFrame(tickWave);
+    return;
+  }
+
+  const dt = lastFrameTs ? Math.min((ts - lastFrameTs) / 16.67, 4) : 1;
+  lastFrameTs = ts;
+
+  const target = isBusy ? 1 : 0;
+  waveEnergy += (target - waveEnergy) * Math.min(0.08 * dt, 1);
+  if (!isBusy && waveEnergy < 0.005) waveEnergy = 0;
+  wavePhase += (0.02 + waveEnergy * 0.065) * dt;
 
   if (shell.dataset.stage === "upload") {
     drawWaveform(heroCanvas, waveEnergy, wavePhase, true);
@@ -196,19 +238,38 @@ function tickWave() {
 }
 
 function startWaveform() {
-  if (waveRaf) {
-    cancelAnimationFrame(waveRaf);
-    waveRaf = null;
-  }
+  stopWaveform();
+  if (document.hidden) return;
   if (reducedMotion.matches) {
     drawWaveStatic();
     return;
   }
+  lastFrameTs = 0;
   waveRaf = requestAnimationFrame(tickWave);
+}
+
+document.addEventListener("visibilitychange", () => {
+  if (document.hidden) {
+    stopWaveform();
+  } else {
+    startWaveform();
+  }
+});
+
+if (typeof ResizeObserver === "function") {
+  const waveResizeObserver = new ResizeObserver((entries) => {
+    for (const entry of entries) {
+      measureCanvas(entry.target);
+    }
+    if (reducedMotion.matches || document.hidden) drawWaveStatic();
+  });
+  if (heroCanvas) waveResizeObserver.observe(heroCanvas);
+  if (headerCanvas) waveResizeObserver.observe(headerCanvas);
 }
 
 reducedMotion.addEventListener("change", startWaveform);
 window.addEventListener("resize", () => {
+  measureCanvas(shell.dataset.stage === "upload" ? heroCanvas : headerCanvas);
   if (reducedMotion.matches) drawWaveStatic();
 });
 
