@@ -2,52 +2,148 @@
 <html lang="en">
 <head>
   <meta charset="UTF-8" />
-  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>AI Tutor</title>
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+  <meta name="theme-color" content="#F7F8F7" id="theme-color-meta" />
+  <title>AI Tutor — Sound Lab</title>
+  <link
+    rel="preload"
+    href="/static/vendor/hanken-grotesk-latin.woff2"
+    as="font"
+    type="font/woff2"
+    crossorigin
+  />
+  <script>
+    (function () {
+      var saved = null;
+      try { saved = localStorage.getItem("ai-tutor-theme"); } catch (e) {}
+      var dark = saved ? saved === "dark" : window.matchMedia("(prefers-color-scheme: dark)").matches;
+      document.documentElement.dataset.theme = dark ? "dark" : "light";
+      var meta = document.getElementById("theme-color-meta");
+      if (meta) meta.content = dark ? "#101413" : "#F7F8F7";
+    })();
+  </script>
   <link rel="stylesheet" href="/static/style.css" />
 </head>
 <body>
-  <div class="app">
-    <header class="header">
-      <div>
-        <h1>AI Tutor</h1>
-        <p class="subtitle">Upload a chapter PDF and ask questions with inline diagrams.</p>
+  <a class="skip-link" href="#main-content">Skip to content</a>
+
+  <div class="shell" id="app-shell" data-stage="upload">
+    <header class="site-header">
+      <div class="brand">
+        <span class="brand-name" translate="no">AI Tutor</span>
       </div>
-      <span id="topic-badge" class="badge hidden" aria-live="polite"></span>
+
+      <div class="header-wave-wrap" id="header-wave-wrap" aria-hidden="true">
+        <canvas id="wave-header" class="wave-canvas wave-header"></canvas>
+      </div>
+
+      <button
+        type="button"
+        id="theme-toggle"
+        class="icon-btn"
+        aria-label="Switch to dark theme"
+        title="Toggle theme"
+      >
+        <i data-lucide="moon" aria-hidden="true"></i>
+      </button>
     </header>
 
-    <section class="upload-bar" aria-label="Chapter PDF upload">
-      <form id="upload-form" class="upload-form">
-        <label class="file-label" for="pdf-input">
-          <input id="pdf-input" class="sr-only" type="file" accept=".pdf,application/pdf" required />
-          <span id="file-name">Choose a chapter PDF...</span>
-        </label>
-        <button id="upload-btn" type="submit">Upload &amp; Index</button>
-      </form>
-      <p id="upload-status" class="status" role="status" aria-live="polite"></p>
-    </section>
+    <main id="main-content" class="main">
+      <!-- Pre-upload stage: large hero waveform + single drag-and-drop area -->
+      <section id="upload-stage" class="upload-stage" aria-label="Upload chapter PDF">
+        <div class="hero-wave-wrap" aria-hidden="true">
+          <canvas id="wave-hero" class="wave-canvas wave-hero"></canvas>
+        </div>
 
-    <main id="chat-log" class="chat-log" aria-label="Tutor conversation" aria-live="polite">
-      <div class="empty-state" id="empty-state">
-        <p id="empty-title"><strong>Start by uploading a PDF chapter above.</strong></p>
-        <p id="empty-hint" class="muted">Once indexed, try asking about how sound is produced, human vocal cords, a vibrating bell, or reflection of sound.</p>
-      </div>
+        <div class="upload-intro">
+          <h1>Ask Questions About Your Chapter</h1>
+          <p class="lead">
+            Drop a text-based PDF below to index it locally. Answers stay grounded in your chapter with matching diagrams.
+          </p>
+        </div>
+
+        <div
+          id="dropzone"
+          class="dropzone"
+          role="region"
+          aria-label="Chapter PDF drop zone"
+        >
+          <input
+            id="pdf-input"
+            class="sr-only"
+            name="pdf"
+            type="file"
+            accept=".pdf,application/pdf"
+            aria-label="Choose a chapter PDF file"
+          />
+
+          <div class="dropzone-icon" aria-hidden="true">
+            <i data-lucide="upload"></i>
+          </div>
+          <p id="dropzone-title" class="dropzone-title">Drop a chapter PDF here</p>
+          <p id="dropzone-sub" class="dropzone-sub">PDF files with selectable text only</p>
+
+          <button type="button" id="choose-file-btn" class="btn btn-primary">
+            <i data-lucide="file-up" aria-hidden="true"></i>
+            <span>Choose PDF</span>
+          </button>
+        </div>
+
+        <p id="upload-error" class="inline-feedback error hidden" role="alert" aria-live="assertive"></p>
+      </section>
+
+      <!-- Active study stage: collapsed chapter bar + examples + readable Q&A stream -->
+      <section id="study-stage" class="study-stage hidden" aria-label="Chapter study session">
+        <div class="chapter-bar" id="chapter-bar">
+          <div class="chapter-meta">
+            <i data-lucide="file-text" class="chapter-icon" aria-hidden="true"></i>
+            <span id="chapter-name" class="chapter-name" translate="no"></span>
+            <span id="chapter-count" class="chapter-count"></span>
+          </div>
+          <button type="button" id="replace-btn" class="btn btn-ghost">
+            <i data-lucide="replace" aria-hidden="true"></i>
+            <span>Replace PDF</span>
+          </button>
+        </div>
+
+        <p id="study-error" class="inline-feedback error hidden" role="alert" aria-live="assertive"></p>
+
+        <section id="examples-section" class="examples-section" aria-label="Suggested questions">
+          <p id="examples-heading" class="examples-heading">Ask a Question About This Chapter</p>
+          <div id="examples-list" class="examples-list"></div>
+        </section>
+
+        <div id="qa-stream" class="qa-stream" aria-label="Answers" aria-live="polite"></div>
+      </section>
     </main>
 
-    <form id="chat-form" class="chat-form">
-      <input
-        id="question-input"
-        type="text"
-        aria-label="Ask a question about the uploaded chapter"
-        placeholder="Upload a PDF above to start chatting..."
-        autocomplete="off"
-        disabled
-        required
-      />
-      <button id="send-btn" type="submit" disabled>Send</button>
-    </form>
+    <footer id="composer-bar" class="composer-bar hidden">
+      <form id="chat-form" class="composer-form">
+        <input
+          id="question-input"
+          name="question"
+          type="text"
+          autocomplete="off"
+          aria-label="Ask a question about the chapter"
+          placeholder="Ask a question about this chapter…"
+          required
+        />
+        <button
+          type="submit"
+          id="send-btn"
+          class="btn-send"
+          aria-label="Send question"
+          title="Send question"
+        >
+          <i data-lucide="arrow-up" aria-hidden="true"></i>
+        </button>
+      </form>
+    </footer>
   </div>
 
+  <!-- Pinned local vendor libraries (no external CDN) -->
+  <script src="/static/vendor/lucide.min.js"></script>
+  <script src="/static/vendor/medium-zoom.min.js"></script>
   <script src="/static/app.js"></script>
 </body>
 </html>

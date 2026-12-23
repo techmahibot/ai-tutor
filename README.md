@@ -10,7 +10,10 @@ A small, readable AI Tutor chatbot built for `ASSIGNMENT.pdf`. Upload a chapter 
 - **LLM (switchable):**
   - `LLM_PROVIDER=gemini` (default) — `google-genai`, model from `LLM_MODEL` (default `gemini-3.8-flash`)
   - `LLM_PROVIDER=local` — `openai` client against any OpenAI-compatible server (`LOCAL_BASE_URL`, `LOCAL_MODEL`)
-- **Frontend:** Plain HTML, CSS, and JavaScript served by FastAPI (no framework or build step)
+- **Frontend:** Plain HTML, CSS, and JavaScript served by FastAPI — quiet "Sound Lab" theme with light/dark mode (follows system setting by default), single typeface (`Hanken Grotesk`), pinned local assets in `static/vendor/`:
+  - `lucide.min.js` (`lucide@0.469.0`)
+  - `medium-zoom.min.js` (`medium-zoom@1.1.0`)
+  - `hanken-grotesk-latin.woff2` / `hanken-grotesk-latin-ext.woff2` (variable font)
 
 ## Project Layout
 ```text
@@ -20,7 +23,8 @@ llm.py             # Switchable Gemini / local OpenAI-compatible LLM wrapper + p
 data/images/       # 6 Sound chapter diagrams + metadata.json (+ cached embeddings.npy)
 data/topics/       # Runtime storage per uploaded PDF (gitignored)
 sample/Sound.pdf   # Sample chapter PDF
-static/            # index.html, style.css, app.js
+static/            # index.html, style.css, app.js, vendor/ (Lucide, medium-zoom, font)
+tests/test_ui.py   # Playwright end-to-end UI verification script
 requirements.txt   # Python runtime dependencies
 .env.example       # Environment variable template
 ```
@@ -170,5 +174,21 @@ Answer clearly using only the chapter context above.
 - **Gemini model demand spikes:** `gemini-3.8-flash` (default) intermittently returned `503 UNAVAILABLE` / `504 DEADLINE_EXCEEDED` during testing; `gemini-3.5-flash-lite` responded in ~`1.3s`.
 - **Text-based PDFs only:** `pypdf` cannot OCR scanned image-only PDFs; those return HTTP `400`.
 - **Shared diagram catalog:** `GET /images/{topicId}` validates that `topicId` exists, but serves the same 6 bundled diagrams in `data/images/metadata.json` for every uploaded PDF.
-- **Minimal Markdown rendering:** `static/app.js` safely formats `**bold**` spans into `<strong>` elements; other Markdown syntax (headings, bullet lists, inline code) displays as plain text.
+- **Minimal Markdown rendering:** `static/app.js` safely formats paragraphs, bullet lists, and `**bold**` spans using DOM nodes (no `innerHTML`). Other Markdown syntax (headings, links, inline code) displays as plain text.
+- **UI hides similarity scores:** The backend still returns `score` on `sources` and `image` for API inspection, while the UI displays deduplicated page chips (`p. 2`, `p. 3`, …) and diagram titles without showing raw similarity scores.
+- **Sound-specific examples:** Example questions appear only when the uploaded file is named `Sound.pdf` (case-insensitive); other PDFs show `"Ask a question about this chapter"`.
 - **First-run download & ephemeral UI state:** `all-MiniLM-L6-v2` downloads from Hugging Face Hub on first run if not already cached. Chat history is not persisted across browser refreshes, and uploaded files accumulate in `data/topics/` until deleted manually.
+
+## Frontend UI & Verification
+- **Sound Lab interface:**
+  - Before upload, a ~`96px` canvas waveform sits above a single drag-and-drop PDF area (no empty chat box).
+  - After upload, the waveform moves into the header (`28px`, separate row below `600px`), the dropzone collapses into a chapter bar with **Replace PDF**, and answers render as readable prose with zoomable framed diagrams (`medium-zoom`) and clickable page chips.
+  - While answering, the question displays immediately with `"Reading the chapter…"` and live elapsed seconds; Send is disabled until completion.
+  - Designed states cover non-PDF drops, upload errors, chat timeouts (`190s` client abort), calm refusals (`NOT_IN_CHAPTER`), and a **Retry** button on failed questions.
+  - Light and dark themes follow `prefers-color-scheme` by default (with a header toggle saved in `localStorage`); dark mode uses dark text (`#0B1211`) on the accent button (`#4DB5AA`).
+- **Run the Playwright test (with the server running):**
+  ```powershell
+  pip install playwright
+  python -m playwright install chromium
+  python tests/test_ui.py
+  ```
