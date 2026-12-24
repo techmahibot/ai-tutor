@@ -1,25 +1,29 @@
 import json
+import os
+import tempfile
 import re
 from pathlib import Path
 
 import numpy as np
 from pypdf import PdfReader
-from sentence_transformers import SentenceTransformer
 
 TOPICS_DIR = Path("data/topics")
 IMAGES_DIR = Path("data/images")
 IMAGE_METADATA_PATH = IMAGES_DIR / "metadata.json"
-IMAGE_EMBEDDINGS_PATH = IMAGES_DIR / "embeddings.npy"
-EMBEDDING_MODEL = "all-MiniLM-L6-v2"
+IMAGE_EMBEDDINGS_PATH = IMAGES_DIR / "embeddings-fastembed.npy"
+EMBEDDING_MODEL = "sentence-transformers/all-MiniLM-L6-v2"
+ON_VERCEL = os.getenv("VERCEL") == "1"
 
 _model = None
 
 
-def get_model() -> SentenceTransformer:
+def get_model():
     """Load the sentence-transformer model once and reuse it."""
     global _model
     if _model is None:
-        _model = SentenceTransformer(EMBEDDING_MODEL)
+        from fastembed import TextEmbedding
+
+        _model = TextEmbedding(EMBEDDING_MODEL, cache_dir=os.path.join(tempfile.gettempdir(), "ai-tutor-models"), threads=1)
     return _model
 
 
@@ -28,9 +32,9 @@ def _clean_text(text: str) -> str:
     return re.sub(r"\s+", " ", text or "").strip()
 
 
-def extract_pages(pdf_path: Path) -> list[dict]:
+def extract_pages(pdf_path) -> list[dict]:
     """Extract text page by page from a PDF using pypdf."""
-    reader = PdfReader(str(pdf_path))
+    reader = PdfReader(str(pdf_path) if isinstance(pdf_path, Path) else pdf_path)
     pages = []
     for index, page in enumerate(reader.pages, start=1):
         text = _clean_text(page.extract_text())
@@ -59,8 +63,8 @@ def chunk_pages(
 def embed_texts(texts: list[str]) -> np.ndarray:
     """Create L2-normalized float32 embeddings so dot product equals cosine similarity."""
     model = get_model()
-    vectors = model.encode(texts, normalize_embeddings=True, convert_to_numpy=True)
-    return np.asarray(vectors, dtype=np.float32)
+    vectors = np.asarray(list(model.embed(texts)), dtype=np.float32)
+    return vectors / np.maximum(np.linalg.norm(vectors, axis=1, keepdims=True), 1e-12)
 
 
 def _topic_dir(topic_id: str) -> Path:
@@ -97,6 +101,11 @@ def search_chunks(topic_id: str, query: str, top_k: int = 4) -> list[dict]:
     chunks = json.loads((folder / "chunks.json").read_text(encoding="utf-8"))
     embeddings = np.load(folder / "embeddings.npy")
 
+    return rank_chunks(chunks, embeddings, query, top_k)
+
+
+def rank_chunks(chunks: list[dict], embeddings: np.ndarray, query: str, top_k: int = 4) -> list[dict]:
+    """Rank stored chunks independently of the storage backend."""
     query_vec = embed_texts([query])[0]
     scores = embeddings @ query_vec
     top_indices = np.argsort(scores)[::-1][:top_k]
@@ -142,7 +151,8 @@ def get_image_embeddings(items: list[dict]) -> np.ndarray:
 
     texts = [_image_text(item) for item in items]
     vectors = embed_texts(texts)
-    np.save(IMAGE_EMBEDDINGS_PATH, vectors)
+    if not ON_VERCEL:
+        np.save(IMAGE_EMBEDDINGS_PATH, vectors)
     return vectors
 
 

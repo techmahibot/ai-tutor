@@ -5,7 +5,7 @@ A small, readable AI Tutor chatbot built for `ASSIGNMENT.pdf`. Upload a chapter 
 ## Tech Stack
 - **Backend:** FastAPI + Uvicorn (Python 3.12)
 - **PDF extraction:** `pypdf`
-- **Embeddings:** `sentence-transformers` (`all-MiniLM-L6-v2`)
+- **Embeddings:** `fastembed` (ONNX version of `all-MiniLM-L6-v2`)
 - **Vector storage:** Local NumPy (`.npy`) + JSON files per `topicId` (no database)
 - **LLM (switchable):**
   - `LLM_PROVIDER=gemini` (default) — `google-genai`, model from `LLM_MODEL` (default `gemini-3.8-flash`)
@@ -119,11 +119,11 @@ Edit `LLM_PROVIDER` in `enviroment/.env`, restart `uvicorn`, and verify `GET htt
    - Chunks shorter than `20` characters are skipped.
    - Each chunk keeps `{"page": <int>, "text": <str>}`.
 3. **Embedding (`embed_texts`):**
-   - Model: **`all-MiniLM-L6-v2`** (`sentence-transformers`), lazy-loaded once via `get_model()`.
-   - Encoded with `normalize_embeddings=True`, cast to `np.float32` (`384` dimensions).
+   - Model: **`all-MiniLM-L6-v2`** (`fastembed`/ONNX), lazy-loaded once via `get_model()`.
+   - Encoded and L2-normalized, cast to `np.float32` (`384` dimensions).
    - Because vectors are L2-normalized, cosine similarity reduces to a NumPy dot product (`embeddings @ query_vec`).
 4. **Local Storage (`save_topic`):**
-   - Each upload generates an 8-character hex `topicId` (`uuid.uuid4().hex[:8]`) and writes to `data/topics/<topicId>/`:
+   - Each upload generates an 32-character hex `topicId` (`uuid.uuid4().hex[:8]`) and writes to `data/topics/<topicId>/`:
      - `source.pdf` — uploaded PDF
      - `chunks.json` — list of `{"page", "text"}`
      - `embeddings.npy` — `float32` array of shape `(numChunks, 384)`
@@ -193,3 +193,12 @@ Answer clearly using only the chapter context above.
   python -m playwright install chromium
   python tests/test_ui.py
   ```
+
+## Deploying on Vercel (Hobby)
+
+- Import this repository as a FastAPI project. Python 3.12 is pinned in `.python-version`.
+- Connect a **private Vercel Blob** store to the project (Hobby quotas apply). The SDK uses its server-side environment credentials.
+- Configure `GEMINI_API_KEY` as a secret in Vercel's project environment settings; set `LLM_PROVIDER=gemini` and a Gemini model your key can access.
+- Vercel uses FastEmbed/ONNX to run the same all-MiniLM-L6-v2 embedding model without the oversized PyTorch/CUDA dependency bundle. The first request can download model weights into temporary cache.
+- Cloud uploads are capped at 4 MB and 1,500 chunks. Only the extracted chunks, metadata and vectors are retained in private Blob; raw PDFs are not kept in cloud storage. Local runs still use NumPy and JSON files on disk and retain the original PDF.
+- Treat the random topic ID like a private access token. This is a demonstration app, not an authenticated multi-user document portal. Avoid sensitive PDFs and monitor Gemini usage before sharing broadly.

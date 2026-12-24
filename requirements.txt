@@ -2,8 +2,10 @@ fastapi
 uvicorn
 python-multipart
 pypdf
-sentence-transformers
+fastembed==0.10.0
 numpy
 google-genai
 openai
 python-dotenv
+
+vercel-blob==0.6.6
