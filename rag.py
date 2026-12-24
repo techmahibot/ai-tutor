@@ -13,6 +13,11 @@ IMAGE_METADATA_PATH = IMAGES_DIR / "metadata.json"
 IMAGE_EMBEDDINGS_PATH = IMAGES_DIR / "embeddings-fastembed.npy"
 EMBEDDING_MODEL = "sentence-transformers/all-MiniLM-L6-v2"
 ON_VERCEL = os.getenv("VERCEL") == "1"
+if ON_VERCEL:
+    # Hugging Face's Xet downloader also keeps its own cache outside FastEmbed.
+    os.environ.setdefault("HF_HOME", "/tmp/huggingface")
+    os.environ.setdefault("HF_XET_CACHE", "/tmp/huggingface/xet")
+    os.environ.setdefault("HF_HUB_DISABLE_XET", "1")
 
 _model = None
 
