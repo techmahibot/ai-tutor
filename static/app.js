@@ -665,11 +665,24 @@ async function submitQuestion(rawQuestion, existingTurn = null) {
   const loading = document.createElement("div");
   loading.className = "turn-loading";
   loading.setAttribute("aria-busy", "true");
+  let thinkingOrb = null;
   if (typeof window.createThinkingOrb === "function") {
-    const orb = window.createThinkingOrb();
-    orb.setAttribute("aria-hidden", "true");
-    loading.appendChild(orb);
+    try {
+      // The bundled orb engine takes a target and returns a lifecycle handle.
+      thinkingOrb = window.createThinkingOrb(loading, {
+        displaySize: 32,
+        theme: document.documentElement.dataset.theme || "dark",
+      });
+      thinkingOrb.element.setAttribute("aria-hidden", "true");
+    } catch (_) {
+      // A decorative animation must never prevent a chat request.
+      loading.replaceChildren();
+    }
   }
+  const disposeOrb = () => {
+    try { thinkingOrb?.destroy(); } catch (_) {}
+    thinkingOrb = null;
+  };
   const loadText = document.createElement("span");
   loadText.textContent = "Reading the chapter… 0s";
   loading.appendChild(loadText);
@@ -710,6 +723,7 @@ async function submitQuestion(rawQuestion, existingTurn = null) {
     await fetchActiveProvider();
   }
   if (userStopped) {
+    disposeOrb();
     body.textContent = "";
     const errBox = document.createElement("div");
     errBox.className = "error-state";
@@ -810,6 +824,7 @@ async function submitQuestion(rawQuestion, existingTurn = null) {
     body.appendChild(errBox);
     renderIcons();
   } finally {
+    disposeOrb();
     window.clearInterval(timerId);
     if (timeoutId !== null) window.clearTimeout(timeoutId);
     setComposerBusy(false);
